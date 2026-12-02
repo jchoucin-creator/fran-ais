@@ -37,6 +37,10 @@ CAHIER.tema({id:"famille",bloc:"vocabulari",titol:"La família",mostra:"la mère
   ["l'oncle","l'oncle","m"],["la tante","la tia","f"],["le cousin","el cosí","m"],["la cousine","la cosina","f"],["le neveu","el nebot","m"],["la nièce","la neboda","f"],
   ["le mari","el marit","m"],["la femme","la dona / l'esposa","f"],["le beau-père","el sogre / el padrastre","m"],["la belle-mère","la sogra / la madrastra","f"],
   ["le beau-frère","el cunyat","m"],["la belle-sœur","la cunyada","f"],["le parrain","el padrí","m"],["la marraine","la padrina","f"],["le bébé","el nadó","m"]],
+ /* parelles masculí ↔ femení: les correccions recorden l'altra forma */
+ oposats:[["le père","la mère"],["le papa","la maman"],["le frère","la sœur"],["le fils","la fille"],["le grand-père","la grand-mère"],["le papi","la mamie"],
+  ["l'oncle","la tante"],["le cousin","la cousine"],["le neveu","la nièce"],["le mari","la femme"],["le petit-fils","la petite-fille"],["le parrain","la marraine"],
+  ["le beau-père","la belle-mère"],["le beau-frère","la belle-sœur"],["le demi-frère","la demi-sœur"],["les jumeaux","les jumelles"]],
  parells:[["le père","la mère"],["le frère","la sœur"],["le fils","la fille"],["le grand-père","la grand-mère"],["l'oncle","la tante"],["le cousin","la cousine"],
   ["le neveu","la nièce"],["le mari","la femme"],["le petit-fils","la petite-fille"],["le parrain","la marraine"],["le beau-père","la belle-mère"],["le demi-frère","la demi-sœur"]],
  frases:[

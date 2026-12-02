@@ -74,7 +74,7 @@ const BUILD={
       return {s:tpl[0].replace("X",p.base),a,o:from?["de","d'","du","des"]:["à","en","au","aux"],ca:tpl[1].replace("Y",from?caDe(p.ca):caA(p.ca)),
         why:`${p.fr} · `+(from?whyDe(p):whyA(p))}};
     t.acts=["regla","buits","escriuB","cartes","ordena","parla"]},
-  nationalites(t){t.items=t.nacio.map(([m,f,ca])=>({fr:m===f?m:m+" / "+f,ca}));
+  nationalites(t){t.items=t.nacio.map(([m,f,ca])=>({fr:m===f?m:m+" / "+f,ca,g:m===f?"e":undefined}));
     const NM=["Paul","Marc","Jordi","Hugo"],NF=["Marie","Léa","Laia","Emma"];
     const pl=w=>/[sx]$/.test(w)?w:w+"s";
     t.genFrase=()=>{const n=any(t.nacio.filter(x=>x[0]!==x[1]));const [m,f,ca,pays]=n;const cs=ca.split(" / ");const k=rnd(4);
@@ -172,8 +172,35 @@ function wireNext(fn){const n=$("#next");if(n)n.onclick=fn}
 const gTag=g=>g?`<span class="tag ${g}">${g==="m"?"masc.":g==="f"?"fem.":g==="n"?"sense article":g==="e"?"m = f":"plural"}</span>`:"";
 const caLabel=it=>esc(it.ca)+(it.g?" "+gTag(it.g):"");
 const sentHTML=f=>esc(f.s).replace(/\s*\(([^)]*)\)/," <span style=\"color:var(--ink-soft);font-weight:400\">($1)</span>").replace("___",'<span class="gap" id="gap">&nbsp;?&nbsp;</span>');
-const accentsHTML=`<div class="accents">${"é è ê à â ç ô û ù î ï ë œ '".split(" ").map(c=>`<button type="button" data-c="${c}">${c}</button>`).join("")}</div>`;
-function wireAccents(inp){stage().querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const p=inp.selectionStart??inp.value.length;inp.value=inp.value.slice(0,p)+b.dataset.c+inp.value.slice(p);inp.focus();inp.setSelectionRange(p+1,p+1)})}
+/* Writing form: input and one button side by side (Comprova → Següent), so with the phone keyboard open
+   everything fits above it. Tapping the buttons keeps the focus in the input, so the keyboard stays up. */
+let kbWanted=false;
+const TOUCH=!!(window.matchMedia&&matchMedia("(pointer:coarse)").matches);
+const isAns=el=>!!(el&&el.matches&&el.matches("input.answer"));
+function kbOpen(){return document.documentElement.classList.contains("kb")}
+function kbSet(on){document.documentElement.classList.toggle("kb",on);
+  if(on)setTimeout(()=>{const s=$("#stage");if(s)window.scrollTo(0,Math.max(0,s.getBoundingClientRect().top+window.scrollY-6))},80)}
+document.addEventListener("focusin",e=>{if(TOUCH&&isAns(e.target))kbSet(true)});
+document.addEventListener("focusout",()=>{if(TOUCH)setTimeout(()=>{if(!isAns(document.activeElement))kbSet(false)},150)});
+/* Android can hide the keyboard and keep the focus: follow the visible height too */
+if(window.visualViewport){let maxH=visualViewport.height;visualViewport.addEventListener("resize",()=>{const h=visualViewport.height;maxH=Math.max(maxH,h);
+  const open=h<maxH*.8;if(!open&&kbOpen())kbSet(false);else if(open&&TOUCH&&!kbOpen()&&isAns(document.activeElement))kbSet(true)})}
+const writeHTML=(lab,hintLab)=>`<form id="wf" class="wform" autocomplete="off"><label for="ans" class="label">${lab}</label>
+  <div class="wrow"><input id="ans" class="answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button class="btn" type="submit" id="go">Comprova</button></div>
+  ${hintLab?`<button class="link" type="button" id="hint">${hintLab}</button>`:""}</form>
+  <p class="feedback" id="fb"></p><p class="why" id="why"></p>`;
+function wireWrite(check,next,hint){
+  const inp=$("#ans"),go=$("#go"),h=$("#hint");let done=false;
+  [go,h].forEach(b=>{if(b){b.addEventListener("mousedown",e=>e.preventDefault());b.addEventListener("pointerdown",e=>{if(document.activeElement===inp)e.preventDefault()})}});
+  const keep=()=>{if(document.activeElement===inp||kbOpen())inp.focus()};
+  $("#wf").onsubmit=e=>{e.preventDefault();
+    if(done){kbWanted=document.activeElement===inp||kbOpen();next();return}
+    const v=inp.value.trim().replace(/’/g,"'");if(!v){inp.focus();return}done=true;check(v);go.textContent="Següent →";keep()};
+  if(h)h.onclick=()=>{hint();keep()};
+  if(kbWanted){kbWanted=false;inp.focus()}}
+/* other gender: "Femení: vendeuse" */
+const altraHTML=x=>x?`<br><span class="altra">${esc(x.lab)}: <b>${esc(x.w)}</b></span>`:"";
+function genOf(w){return T&&T.gen?T.gen[w]||T.gen[w.toLowerCase()]:null}
 function answerOpts(onDone){stage().querySelectorAll(".opts .opt, .gender .opt").forEach(b=>b.onclick=()=>{
   const ok=b.dataset.ok==="true";stage().querySelectorAll(".opts .opt, .gender .opt").forEach(x=>{x.disabled=true;if(x.dataset.ok==="true")x.classList.add("ok")});
   if(!ok)b.classList.add("ko");mark(ok);onDone(ok)})}
@@ -270,19 +297,19 @@ const RUN={
     $("#slow").onclick=()=>say(spoken(it.fr),.55);
     answerOpts(ok=>{setFeedback((ok?"✔ Très bien ! ":"✘ Era: ")+`${it.fr} — ${it.ca}`,ok?"ok":"ko");say(spoken(it.fr))});wireNext(RUN.escolta)},
   escriu(){
-    const it=pickItem(),target=it.fr.split(" / ");
-    stage().innerHTML=scoreBar()+`<p class="label">Escriu-ho en francès</p>
-      <p class="prompt small">${T.tipus==="nombres"?`<span style="font-family:var(--f-display);font-size:3.2rem">${esc(it.ca)}</span>`:caLabel(it)}</p>
-      <form id="wf" class="row" style="flex-direction:column"><label for="ans" class="label" style="margin:0">La teva resposta</label>
-        <input id="ans" class="answer" autocomplete="off" autocapitalize="off" spellcheck="false">${accentsHTML}
-        <div class="row" style="margin-top:10px"><button class="btn" type="submit">Comprova</button><button class="btn ghost" type="button" id="hint">Pista</button></div></form>
-      <p class="feedback" id="fb"></p>`+nextBtn();
-    const inp=$("#ans");wireAccents(inp);
-    $("#hint").onclick=()=>setFeedback("Comença per: «"+target[0].slice(0,Math.ceil(target[0].length/3))+"…»","");
-    let done=false;
-    $("#wf").onsubmit=e=>{e.preventDefault();if(done)return;const v=inp.value.trim();if(!v)return;done=true;
-      const r=corregeix([...target,...(it.alt||[])],v);mark(r.ok);say(spoken(it.fr));setFeedbackHTML(r.html,r.cls)};
-    wireNext(RUN.escriu)},
+    const it=pickItem();let target=it.fr.split(" / "),prompt=caLabel(it),gen="",altra=null;
+    if(it.m){const fem=rnd(2)===1;target=[fem?it.f:it.m];gen=fem?"femení":"masculí";
+      prompt=esc(fem?it.cf:it.cm)+" "+gTag(fem?"f":"m");altra=fem?{lab:"Masculí",w:it.m}:{lab:"Femení",w:it.f}}
+    else if(it.g==="e"&&T.gen){gen="masculí i femení";altra={lab:"Igual en masculí i femení",w:it.fr}}
+    else if(genOf(it.fr)){altra=genOf(it.fr);gen=it.g==="f"?"femení":it.g==="m"?"masculí":""}
+    stage().innerHTML=scoreBar()+`<p class="label">Escriu-ho en francès${gen?` · <b>${gen}</b>`:""}</p>
+      <p class="prompt small">${T.tipus==="nombres"?`<span style="font-family:var(--f-display);font-size:3.2rem">${esc(it.ca)}</span>`:prompt}</p>`+writeHTML("La teva resposta","Pista");
+    wireWrite(v=>{
+      let r;if(altra&&it.m&&norm(v)===norm(altra.w)&&norm(v)!==norm(target[0]))
+        r={ok:false,cls:"ko",html:`✘ Has escrit el ${gen==="femení"?"masculí":"femení"}. Et demanàvem el ${gen}: <b>${esc(target[0])}</b>`};
+      else r=corregeix([...target,...(it.alt||[])],v);
+      mark(r.ok);say(spoken(target[0]));setFeedbackHTML(r.html+altraHTML(altra),r.cls)},
+      RUN.escriu,()=>setFeedback("Comença per: «"+target[0].slice(0,Math.ceil(target[0].length/3))+"…»",""))},
   parelles(){
     let titol="Uneix cada parella",pairs;
     if(T.parells){const p=typeof T.parells==="function"?T.parells():{pairs:shuffle(T.parells).slice(0,5)};pairs=p.pairs;if(p.titol)titol=p.titol}
@@ -356,37 +383,27 @@ const RUN={
     answerOpts(ok=>{$("#gap").textContent=f.a;setFeedback((ok?"✔ Très bien ! ":"✘ Era: ")+f.fr,ok?"ok":"ko");if(f.why)$("#why").textContent="💡 "+f.why;say(f.fr)});
     wireNext(RUN.buits)},
   escriuB(){
-    const f=pickFrase();
+    const f=pickFrase(),altra=genOf(f.a);
     stage().innerHTML=scoreBar()+`<p class="label">Escriu la paraula que falta</p>
-      <p class="sent">${sentHTML(f)}</p><p class="cahint">${esc(f.ca)}</p>
-      <form id="wf" class="row" style="flex-direction:column"><label for="ans" class="label" style="margin:0">La paraula</label>
-        <input id="ans" class="answer" autocomplete="off" autocapitalize="off" spellcheck="false">${accentsHTML}
-        <div class="row" style="margin-top:10px"><button class="btn" type="submit">Comprova</button><button class="btn ghost" type="button" id="hint">Opcions</button></div></form>
-      <p class="feedback" id="fb"></p><p class="why" id="why"></p>`+nextBtn();
-    const inp=$("#ans");wireAccents(inp);
-    $("#hint").onclick=()=>setFeedback("Pot ser: "+f.o.join(" · "),"");
-    let done=false;
-    $("#wf").onsubmit=e=>{e.preventDefault();if(done)return;const v=inp.value.trim().replace(/’/g,"'");if(!v)return;done=true;
-      const r=corregeix(f.a,v);mark(r.ok);$("#gap").textContent=f.a;say(f.fr);if(f.why)$("#why").textContent="💡 "+f.why;
-      setFeedbackHTML(r.ok?r.html.replace(esc(f.a),esc(f.fr)):r.html+`<br>Frase: ${esc(f.fr)}`,r.cls)};
-    wireNext(RUN.escriuB)},
+      <p class="sent">${sentHTML(f)}</p><p class="cahint">${esc(f.ca)}</p>`+writeHTML("La paraula","Opcions");
+    wireWrite(v=>{
+      let r;if(altra&&norm(v)===norm(altra.w)&&norm(v)!==norm(f.a))
+        r={ok:false,cls:"ko",html:`✘ Aquesta és la forma ${/^Masc/.test(altra.lab)?"masculina":"femenina"}. Aquí cal: <b>${esc(f.a)}</b><br>Frase: ${esc(f.fr)}`};
+      else{r=corregeix(f.a,v);r.html=r.ok?r.html.replace(esc(f.a),esc(f.fr)):r.html+`<br>Frase: ${esc(f.fr)}`}
+      mark(r.ok);$("#gap").textContent=f.a;say(f.fr);if(f.why)$("#why").textContent="💡 "+f.why;
+      setFeedbackHTML(r.html+altraHTML(altra),r.cls)},
+      RUN.escriuB,()=>setFeedback("Pot ser: "+f.o.join(" · "),""))},
   dictat(){
     const w=pickParaula(),sp=epeler(w);
     stage().innerHTML=scoreBar()+`<p class="label">Escolta com es lletreja i escriu la paraula</p>
       <div class="row" style="margin:12px 0 16px"><button class="speak big-speak" id="sp">${SPK}<span>Lletreja</span></button><button class="speak" id="slow">🐢 Lent</button></div>
-      <form id="wf" class="row" style="flex-direction:column"><label for="ans" class="label" style="margin:0">La paraula</label>
-        <input id="ans" class="answer" autocomplete="off" autocapitalize="off" spellcheck="false">${accentsHTML}
-        <div class="row" style="margin-top:10px"><button class="btn" type="submit">Comprova</button><button class="btn ghost" type="button" id="hint">Pista</button></div></form>
-      <p class="feedback" id="fb"></p><p class="why" id="why"></p>`+nextBtn();
+      `+writeHTML("La paraula","Pista");
     const play=r=>say(sp.join(", "),r);$("#sp").onclick=()=>play(.8);$("#slow").onclick=()=>play(.55);play(.8);
-    const inp=$("#ans");wireAccents(inp);
-    $("#hint").onclick=()=>setFeedback(`Té ${[...w].filter(c=>/\p{L}/u.test(c)).length} lletres i comença per «${w[0]}»`,"");
-    let done=false;
-    $("#wf").onsubmit=e=>{e.preventDefault();if(done)return;const v=inp.value.trim();if(!v)return;done=true;
+    wireWrite(v=>{
       const ok=v.replace(/’/g,"'")===w,r=ok?{ok:true,html:"✔ Parfait ! "+esc(w),cls:"ok"}:corregeix(w,v);
       if(!ok&&r.ok&&v.toLowerCase()===w.toLowerCase())r.html=`✔ Molt bé! Compte amb les majúscules: ${esc(w)}`;
-      mark(r.ok);setFeedbackHTML(r.html,r.cls);$("#why").textContent=sp.map(visLletra).join(" · ");say(w)};
-    wireNext(RUN.dictat)},
+      mark(r.ok);setFeedbackHTML(r.html,r.cls);$("#why").textContent=sp.map(visLletra).join(" · ");say(w)},
+      RUN.dictat,()=>setFeedback(`Té ${[...w].filter(c=>/\p{L}/u.test(c)).length} lletres i comença per «${w[0]}»`,""))},
   lletreja(){
     const w=pickParaula(),sp=epeler(w);let done=false;
     stage().innerHTML=scoreBar()+`<p class="label">Lletreja aquesta paraula en veu alta</p>
@@ -515,6 +532,19 @@ function route(){
   const na=A.includes(a)?a:A[0];if(na!==act||newT)score={ok:0,total:0};act=na;
   renderTema();
 }
+/* Gender pairs of a tema: items "espagnol / espagnole", épicènes (g:"e") and t.oposats ([["le père","la mère"],…]).
+   T.gen maps each form to the other one, for the corrections; pair items get m, f, cm, cf for the writing prompts. */
+function buildGen(t){
+  const G={};let any_=false;
+  const pl=w=>/[sxz]$/.test(w)?w:w+"s";
+  const add=(a,b)=>{if(!a||!b||a===b)return;any_=true;G[a]??={lab:"Femení",w:b};G[b]??={lab:"Masculí",w:a};
+    if(!/ /.test(a+b)&&(pl(a)!==a||pl(b)!==b)){G[pl(a)]??={lab:"Femení plural",w:pl(b)};G[pl(b)]??={lab:"Masculí plural",w:pl(a)}}};
+  (t.items||[]).forEach(it=>{const p=it.fr.split(" / ");
+    if(p.length===2&&!it.noGen){const c=it.ca.split(" / ");it.m=p[0];it.f=p[1];it.cm=it.cm||(c.length===2?c[0]:it.ca);it.cf=it.cf||(c.length===2?c[1]:it.ca);add(p[0],p[1])}
+    if(it.g==="e")any_=true});
+  const bare=w=>w.replace(/^(le|la|les|l') ?/,"");
+  (t.oposats||[]).forEach(([a,b])=>{add(a,b);add(bare(a),bare(b))});
+  if(any_)t.gen=G}
 function init(){
 TEMES.forEach(t=>{
   if(t.items)t.items=t.items.map(normItem);
@@ -522,6 +552,7 @@ TEMES.forEach(t=>{
   if(t.frases&&t.tipus!=="verbes")t.frases=t.frases.map(normFrase);
   if(t.tipus&&BUILD[t.tipus])BUILD[t.tipus](t);
   if(typeof t.init==="function")t.init(t);
+  buildGen(t);
   if(t.regla)t.regla=rich(t.regla);
 });
 /* the "il / elle" inside verb tables should read both pronouns aloud */
