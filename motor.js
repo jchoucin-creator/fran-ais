@@ -106,7 +106,7 @@ const BUILD={
     t.acts=["regla","buits","escriuB","parelles","escolta","cartes","ordena","parla"]}
 };
 const ACTS={regla:"La regla",vocab:"Vocabulari",cartes:"Targetes",quiz:"Tria",escolta:"Escolta",parelles:"Parelles",escriu:"Escriu",
-  genre:"Masculí o femení?",article:"Quin article?",ordre:"Ordena",calcul:"Càlcul",buits:"Completa",escriuB:"Escriu la paraula",ordena:"Ordena la frase",dictat:"Dictat de lletres",lletreja:"Lletreja",parla:"Parla 🎤"};
+  genre:"Masculí o femení?",article:"Quin article?",ordre:"Ordena",calcul:"Càlcul",buits:"Completa",escriuB:"Escriu la paraula",ordena:"Ordena la frase",femeni:"Quin és el femení?",dictat:"Dictat de lletres",lletreja:"Lletreja",parla:"Parla 🎤"};
 function actLabel(a){const dm=/^d(\d+)$/.exec(a);return dm&&T&&T.decisions?T.decisions[+dm[1]].nom:ACTS[a]}
 function actsOf(t){if(t.acts)return t.acts;const a=[];if(t.regla)a.push("regla");
   if(t.tipus==="nombres")return ["vocab","cartes","escolta","quiz","calcul","escriu","parla"];
@@ -169,7 +169,7 @@ function mark(ok){score.total++;if(ok)score.ok++;const a=$("#sc-ok"),b=$("#sc-t"
   const p=PROG[T.id]||(PROG[T.id]={ok:0,total:0});p.total++;if(ok)p.ok++;p.last=Date.now();PROG._last=T.id;saveProg()}
 const nextBtn=()=>`<div class="row" style="margin-top:14px"><button class="btn" id="next">Següent →</button></div>`;
 function wireNext(fn){const n=$("#next");if(n)n.onclick=fn}
-const gTag=g=>g?`<span class="tag ${g}">${g==="m"?"masc.":g==="f"?"fem.":g==="n"?"sense article":"plural"}</span>`:"";
+const gTag=g=>g?`<span class="tag ${g}">${g==="m"?"masc.":g==="f"?"fem.":g==="n"?"sense article":g==="e"?"m = f":"plural"}</span>`:"";
 const caLabel=it=>esc(it.ca)+(it.g?" "+gTag(it.g):"");
 const sentHTML=f=>esc(f.s).replace(/\s*\(([^)]*)\)/," <span style=\"color:var(--ink-soft);font-weight:400\">($1)</span>").replace("___",'<span class="gap" id="gap">&nbsp;?&nbsp;</span>');
 const accentsHTML=`<div class="accents">${"é è ê à â ç ô û ù î ï ë œ '".split(" ").map(c=>`<button type="button" data-c="${c}">${c}</button>`).join("")}</div>`;
@@ -315,6 +315,17 @@ const RUN={
       <div class="opts">${["le","la","l'","les"].map(a=>`<button class="opt" style="font-family:var(--f-display);font-size:1.9rem;padding:.3rem" data-ok="${a===it.art}">${a}</button>`).join("")}</div>
       <p class="feedback" id="fb"></p>`+nextBtn();
     answerOpts(ok=>{setFeedback((ok?"✔ Très bien ! ":"✘ Era: ")+it.fr+(it.art==="l'"?` (${it.g==="f"?"femení":"masculí"})`:""),ok?"ok":"ko");say(it.fr)});wireNext(RUN.article)},
+  femeni(){
+    const x=any(T.femenins),m=x.m,f=x.f;
+    let c=[m,m+"e",m.replace(/eur$/,"euse"),m.replace(/teur$/,"trice"),m.replace(/eur$/,"rice"),m.replace(/ier$/,"ière"),m.replace(/er$/,"ère"),m.replace(/ien$/,"ienne")];
+    if(/e$/.test(m))c.push(m+"sse",m.replace(/e$/,"euse"),m.replace(/e$/,"ienne"));else c.push(m+"ienne",m+"euse");
+    const wrong=shuffle(uniq(c).filter(y=>y!==f&&!/ee$/.test(y))).slice(0,3),opts=shuffle([f,...wrong]);
+    stage().innerHTML=scoreBar()+`<p class="label">Quin és el femení?</p>
+      <p class="prompt">un ${esc(m)}</p><p class="cahint">${esc(x.cm)}</p><div class="row">${speakBtn("un "+m)}</div>
+      <div class="opts many">${opts.map(o=>`<button class="opt" data-ok="${o===f}">une ${esc(o)}</button>`).join("")}</div>
+      <p class="feedback" id="fb"></p><p class="why" id="why"></p>`+nextBtn();
+    answerOpts(ok=>{setFeedback((ok?"✔ Très bien ! ":"✘ Era: ")+`un ${m} → une ${f}`,ok?"ok":"ko");if(x.why)$("#why").textContent="💡 "+x.why;say(`un ${m}, une ${f}`)});
+    wireNext(RUN.femeni)},
   ordre(){
     const all=items(),start=T.circular===false?rnd(all.length-3):rnd(all.length),seq=[0,1,2,3].map(k=>all[(start+k)%all.length]);let pos=0,missed=false;const built=[];
     stage().innerHTML=scoreBar()+`<p class="label">Toca en ordre, començant per ${esc(seq[0].fr)}</p>
@@ -510,6 +521,7 @@ TEMES.forEach(t=>{
   if(t.items)t.items.forEach(x=>{if(x.diu)SAYMAP[x.fr]=x.diu});
   if(t.frases&&t.tipus!=="verbes")t.frases=t.frases.map(normFrase);
   if(t.tipus&&BUILD[t.tipus])BUILD[t.tipus](t);
+  if(typeof t.init==="function")t.init(t);
   if(t.regla)t.regla=rich(t.regla);
 });
 /* the "il / elle" inside verb tables should read both pronouns aloud */

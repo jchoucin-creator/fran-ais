@@ -26,13 +26,14 @@
     consell   frase d'ajuda que surt sota les activitats
     regla     explicació (HTML). El francès entre «…» es pot escoltar.
     items     vocabulari: ["français","català"] o ["le stylo","el bolígraf","m"]
-              (gènere: "m", "f" o "p" plural)
+              (gènere: "m", "f", "p" plural o "e" epicè: igual en masculí i femení)
     frases    frases per completar: ["J'habite ___ Paris.","à",["à","en","au","aux"],"Visc a París.","ciutat → à"]
     parells   parelles per unir: [["Comment ça va ?","Ça va bien."], ...]
     ordenat   true si els items tenen un ordre (mesos, dies…)
     genFrase  generador de frases infinites (vegeu temes/demonstratifs.js)
     generat   proporció de frases generades quan n'hi ha també d'escrites: 0.7
     paraules  llista de paraules per als dictats de lletres (vegeu temes/epeler.js)
+    init      funció que prepara el tema quan es carrega (vegeu temes/metiers.js)
     decisions frases amb un lloc marcat i opcions per triar (vegeu temes/liaisons.js)
   Les activitats es trien soles segons el que tingui cada tema.
 -->
@@ -61,6 +62,8 @@ CAHIER.blocs([
 <script src="temes/jours.js"></script>
 <script src="temes/objets.js"></script>
 <script src="temes/maison.js"></script>
+<script src="temes/famille.js"></script>
+<script src="temes/metiers.js"></script>
 <script src="temes/pays.js"></script>
 <script src="temes/villes.js"></script>
 <script src="temes/nationalites.js"></script>
