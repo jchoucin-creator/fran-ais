@@ -221,11 +221,13 @@ function formesDe(it){
   if(it.g==="e")return {m:it.fr,f:it.fr,own:"e"};
   return {m:it.g==="m"?it.fr:null,f:it.g==="f"?it.fr:null,own:it.g||null}}
 const potPlural=it=>!!(it.g||it.m)&&it.g!=="p"&&T.tipus!=="pays"&&!/^(les|des) /.test(it.fr);
-function totesFormes(it,fm){const out=[],add=(lab,w)=>{if(w&&!out.some(x=>x.lab===lab))out.push({lab,w})};
-  const fe=fm.m&&fm.f&&fm.m!==fm.f;
-  if(fe){add("Masculí",fm.m);add("Femení",fm.f)}else add("Singular",it.g==="p"?null:(fm.m||fm.f||it.fr.split(" / ")[0]));
-  if(potPlural(it)){if(fe){add("Masculí plural",plurFr(fm.m));add("Femení plural",plurFr(fm.f))}else add("Plural",plurFr(fm.m||fm.f||it.fr.split(" / ")[0]))}
+function formesLlista(it,fm){const out=[],add=(g,n,lab,w)=>{if(w&&!out.some(x=>x.lab===lab))out.push({g,n,lab,w})};
+  const base=it.fr.split(" / ")[0],fe=fm.m&&fm.f&&fm.m!==fm.f,own=fm.own||"";
+  if(fe){add("m","s","Masculí",fm.m);add("f","s","Femení",fm.f)}else if(it.g!=="p")add(own,"s","Singular",fm.m||fm.f||base);else add(own,"p","Plural",base);
+  if(potPlural(it)){if(fe){add("m","p","Masculí plural",plurFr(fm.m));add("f","p","Femení plural",plurFr(fm.f))}else add(own,"p","Plural",plurFr(fm.m||fm.f||base))}
   return out}
+const totesFormes=(it,fm)=>formesLlista(it,fm).map(x=>({lab:x.lab,w:x.w}));
+let CHAIN=null,LAST=null;
 /* selector: g = "" com surt · m · f · r a l'atzar; n = "" · s · p · r */
 let FORMA={g:"",n:""};try{FORMA=Object.assign(FORMA,JSON.parse(localStorage.getItem("cahier-forma")||"{}"))}catch(e){}
 function formaOpts(){const tg=!!T.gen,tn=(T.items||[]).some(potPlural);return {g:tg?FORMA.g:"",n:tn?FORMA.n:"",tg,tn}}
@@ -237,7 +239,9 @@ function formaHTML(F){if(!F.tg&&!F.tn)return "";
   const row=(k,lab,opts)=>`<div class="forma" role="group" aria-label="${lab}"><span>${lab}</span>${opts.map(([v,t])=>`<button type="button" data-fk="${k}" data-fv="${v}" aria-pressed="${FORMA[k]===v}">${t}</button>`).join("")}</div>`;
   return `<div class="formes">${F.tg?row("g","Gènere",[["","Com surt"],["m","Masc."],["f","Fem."],["r","Atzar"]]):""}${F.tn?row("n","Nombre",[["","Com surt"],["s","Sing."],["p","Plural"],["r","Atzar"]]):""}</div>`}
 function wireForma(){stage().querySelectorAll("[data-fk]").forEach(b=>{b.addEventListener("mousedown",e=>e.preventDefault());
-  b.onclick=()=>{FORMA[b.dataset.fk]=b.dataset.fv;try{localStorage.setItem("cahier-forma",JSON.stringify(FORMA))}catch(e){}RUN.escriu()}})}
+  b.onclick=()=>{FORMA[b.dataset.fk]=b.dataset.fv;try{localStorage.setItem("cahier-forma",JSON.stringify(FORMA))}catch(e){}
+    if(LAST&&formesLlista(LAST.it,formesDe(LAST.it)).length>1){if(!CHAIN||CHAIN.it!==LAST.it)CHAIN={t:T,it:LAST.it,nom:LAST.it.fr,done:new Set([LAST.key]),last:LAST.key};RUN.escriu("chip")}
+    else RUN.escriu()}})}
 /* other gender: "Femení: vendeuse" */
 const altraHTML=x=>x?`<br><span class="altra">${esc(x.lab)}: <b>${esc(x.w)}</b></span>`:"";
 function genOf(w){return T&&T.gen?T.gen[w]||T.gen[w.toLowerCase()]:null}
@@ -336,35 +340,52 @@ const RUN={
       <p class="feedback" id="fb"></p>`+nextBtn();
     $("#slow").onclick=()=>say(spoken(it.fr),.55);
     answerOpts(ok=>{setFeedback((ok?"✔ Très bien ! ":"✘ Era: ")+`${it.fr} — ${it.ca}`,ok?"ok":"ko");say(spoken(it.fr))});wireNext(RUN.escolta)},
-  escriu(){
-    const F=formaOpts(),pool=items().filter(x=>formaPot(x,F));
-    const it=pool.length?(T.genItem&&!F.g&&!F.n&&rnd(2)?T.genItem():any(pool)):pickItem();
+  escriu(mode){
+    const F=formaOpts();let it,g,n,avis="",ex=mode==="nova"&&LAST?LAST.it:null;
+    if(mode==="nova")CHAIN=null;
+    if(CHAIN&&CHAIN.t!==T)CHAIN=null;
+    if(CHAIN){ /* mateixa paraula, una altra forma */
+      it=CHAIN.it;const L=formesLlista(it,formesDe(it)),key=x=>x.g+x.n;
+      const encaixa=x=>(F.g!=="m"&&F.g!=="f"||x.g===F.g)&&(F.n!=="s"&&F.n!=="p"||x.n===F.n);
+      const noves=L.filter(x=>!CHAIN.done.has(key(x)));
+      let tria=mode==="chip"?(L.filter(encaixa).filter(x=>key(x)!==CHAIN.last)[0]||noves[0]||L.filter(x=>key(x)!==CHAIN.last)[0]):(noves.filter(encaixa)[0]||noves[0]);
+      if(!tria){avis=`✔ Has fet totes les formes de «${CHAIN.nom}». Paraula nova!`;ex=CHAIN.it;CHAIN=null}
+      else{g=tria.g;n=tria.n}}
+    if(!CHAIN){
+      let pool=items().filter(x=>formaPot(x,F));if(pool.length>1)pool=pool.filter(x=>x!==ex);
+      it=pool.length?(T.genItem&&!F.g&&!F.n&&rnd(2)?T.genItem():any(pool)):pickItem();
+      const fm=formesDe(it);
+      g=F.g==="r"?(fm.m&&fm.f&&fm.m!==fm.f?(rnd(2)?"f":"m"):fm.own):F.g||(it.m?(rnd(2)?"f":"m"):fm.own);
+      if((g==="m"&&!fm.m)||(g==="f"&&!fm.f)||!(fm.m&&fm.f&&fm.m!==fm.f))g=it.m&&fm.m!==fm.f?g:(fm.own||"");
+      n=F.n==="r"?(potPlural(it)?(rnd(2)?"p":"s"):"s"):F.n==="p"&&potPlural(it)?"p":it.g==="p"?"p":"s";
+      if(!pool.length&&(F.g||F.n))avis="Aquest tema no té paraules en aquesta forma. Tria una altra opció."}
     const fm=formesDe(it);
-    /* gènere: el demanat, a l'atzar, o el de la paraula */
-    let g=F.g==="r"?(fm.m&&fm.f&&fm.m!==fm.f?(rnd(2)?"f":"m"):fm.own):F.g||(it.m?(rnd(2)?"f":"m"):fm.own);
-    if((g==="m"&&!fm.m)||(g==="f"&&!fm.f))g=fm.own;
-    const n=F.n==="r"?(potPlural(it)?(rnd(2)?"p":"s"):"s"):F.n==="p"&&potPlural(it)?"p":it.g==="p"?"p":"s";
-    const sing=g==="m"?fm.m:g==="f"?fm.f:it.fr;
-    let target=(n==="p"&&it.g!=="p"?[plurFr(sing)]:sing.split(" / "));
+    const sing=g==="m"&&fm.m?fm.m:g==="f"&&fm.f?fm.f:it.fr;
+    let target=(n==="p"&&it.g!=="p"?[plurFr(sing.split(" / ")[0])]:sing.split(" / "));
     const genLab=(g==="m"||g==="f")&&fm.m&&fm.f&&fm.m!==fm.f?(g==="m"?"masculí":"femení"):"";
-    const lab=[genLab,(F.n||n==="p")&&it.g!=="p"?(n==="p"?"plural":"singular"):""].filter(Boolean).join(" ");
+    const lab=[genLab,(F.n||n==="p"||CHAIN)&&it.g!=="p"&&potPlural(it)?(n==="p"?"plural":"singular"):""].filter(Boolean).join(" ");
+    LAST={it,key:g+n};
+    if(CHAIN){CHAIN.done.add(g+n);CHAIN.last=g+n}
     /* què es mostra: la paraula en català i, si cal, la forma que es demana */
     let prompt=caLabel(it),canvi=false;
     if(it.m&&genLab){prompt=esc(g==="f"?it.cf:it.cm)+" "+gTag(g);canvi=n==="p"}
     else canvi=(genLab&&g!==fm.own)||(n==="p"&&it.g!=="p");
     if(canvi)prompt+=`<span class="demana">→ en <b>${esc(lab)}</b></span>`;
     const tot=totesFormes(it,fm);
-    stage().innerHTML=scoreBar()+formaHTML(F)+`<p class="label">Escriu-ho en francès${lab?` · <b>${esc(lab)}</b>`:""}</p>
+    const cad=CHAIN?`<div class="cadena"><span>🔗 Mateixa paraula · forma ${CHAIN.done.size} de ${formesLlista(it,fm).length}</span><button type="button" class="link" id="nova">🎲 Paraula nova</button></div>`:"";
+    stage().innerHTML=scoreBar()+formaHTML(F)+cad+`<p class="label">Escriu-ho en francès${lab?` · <b>${esc(lab)}</b>`:""}</p>
       <p class="prompt small">${T.tipus==="nombres"?`<span style="font-family:var(--f-display);font-size:3.2rem">${esc(it.ca)}</span>`:prompt}</p>`+writeHTML("La teva resposta","Pista");
-    if(!pool.length&&(F.g||F.n))setFeedback("Aquest tema no té paraules en aquesta forma. Tria una altra opció.","");
+    if(avis)setFeedback(avis,"");
     wireForma();
+    const nv=$("#nova");if(nv){nv.addEventListener("mousedown",e=>e.preventDefault());nv.onclick=()=>RUN.escriu("nova")}
     wireWrite(v=>{
       const altra=tot.find(x=>x.w!==target[0]&&norm(x.w)===norm(v));let r;
       if(altra)r={ok:false,cls:"ko",html:`✘ Has escrit el ${esc(altra.lab.toLowerCase())}. Et demanàvem el ${esc(lab||"que surt")}: <b>${esc(target[0])}</b>`};
       else r=corregeix([...target,...(n==="s"&&!genLab?(it.alt||[]):[])],v);
       mark(r.ok);say(spoken(target[0]));
-      setFeedbackHTML(r.html+(tot.length>1?`<br><span class="altra">${tot.map(x=>`${esc(x.lab)}: <b>${esc(x.w)}</b>`).join(" · ")}</span>`:""),r.cls)},
-      RUN.escriu,()=>setFeedback("Comença per: «"+target[0].slice(0,Math.ceil(target[0].length/3))+"…»",""))},
+      setFeedbackHTML(r.html+(tot.length>1?`<br><span class="altra">${tot.map(x=>`${esc(x.lab)}: <b>${esc(x.w)}</b>`).join(" · ")}</span>`:"")
+        +(tot.length>1&&!CHAIN?`<br><small>Toca Gènere o Nombre per practicar aquesta mateixa paraula en una altra forma.</small>`:""),r.cls)},
+      ()=>RUN.escriu(),()=>setFeedback("Comença per: «"+target[0].slice(0,Math.ceil(target[0].length/3))+"…»",""))},
   parelles(){
     let titol="Uneix cada parella",pairs;
     if(T.parells){const p=typeof T.parells==="function"?T.parells():{pairs:shuffle(T.parells).slice(0,5)};pairs=p.pairs;if(p.titol)titol=p.titol}
