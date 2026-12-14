@@ -416,8 +416,9 @@ const RUN={
     $("#s-ok").onclick=()=>{if(done)return;done=true;mark(true);setFeedback("✔ Très bien !","ok")};
     $("#s-ko").onclick=()=>{if(done)return;done=true;mark(false);setFeedback("Escolta-ho un altre cop i torna-ho a provar.","ko");say(sp.join(", "),.6)};
     wireNext(RUN.lletreja)},
-  /* Decisions: the tema gives sets of phrases with a marked spot (_) and a few options.
-     Used for liaisons: is it obligatory or forbidden? which sound does it make? */
+  /* Decisions: the tema gives sets of phrases (optionally with a marked spot _) and a few options.
+     Used for liaisons (obligatory or forbidden?) and for "correct or incorrect?" sentences.
+     it.diu = what the voice reads after answering (e.g. the corrected sentence). */
   decisio(i){
     const D=T.decisions[i],it=any(D.items),dir=`d${i}`;
     const say_=it.s.replace(/-_|_-/g,"-").replace(/_/g," ");
@@ -427,9 +428,9 @@ const RUN={
       <div class="opts">${D.opcions.map(([k,t])=>`<button class="opt" data-ok="${k===it.r}" style="font-size:1.15rem;font-weight:700">${esc(t)}</button>`).join("")}</div>
       <p class="feedback" id="fb"></p><p class="why" id="why"></p>
       <div class="row" style="margin-top:8px">${speakBtn(say_)}</div>`+nextBtn();
-    answerOpts(ok=>{const j=$("#junc");j.textContent=(D.marca&&D.marca[it.r])||it.r;j.classList.add(it.r==="p"?"no":"si");
+    answerOpts(ok=>{const j=$("#junc");if(j){j.textContent=(D.marca&&D.marca[it.r])||it.r;j.classList.add(it.r==="p"?"no":"si")}
       const lab=(D.opcions.find(o=>o[0]===it.r)||[,""])[1];
-      setFeedback((ok?"✔ Très bien ! ":"✘ Era: ")+lab,ok?"ok":"ko");if(it.why)$("#why").textContent="💡 "+it.why;say(say_)});
+      setFeedback((ok?"✔ Très bien ! ":"✘ Era: ")+lab,ok?"ok":"ko");if(it.why)$("#why").textContent="💡 "+it.why;say(it.diu||say_)});
     wireNext(()=>RUN.decisio(i))},
   ordena(){
     let src=null;
