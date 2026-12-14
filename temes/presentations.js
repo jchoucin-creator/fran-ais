@@ -21,7 +21,7 @@ const ADJP=[{f:["grand","grande","grands","grandes"],c:["alt","alta","alts","alt
   {f:["blond","blonde","blonds","blondes"],c:["ros","rossa","rossos","rosses"]},{f:["brun","brune","bruns","brunes"],c:["bru","bruna","bruns","brunes"]},
   {f:["marié","mariée","mariés","mariées"],c:["casat","casada","casats","casades"]},{f:["jeune","jeune","jeunes","jeunes"],c:["jove","jove","joves","joves"]},
   {f:["sérieux","sérieuse","sérieux","sérieuses"],c:["seriós","seriosa","seriosos","serioses"]}];
-const EXTRA_MET=[["médecin","médecin","metge / metgessa"],["professeur","professeur","professor / professora"]];
+const EXTRA_MET=[];
 
 const SG=["C'est","Il est","Elle est"],PL=["Ce sont","Ils sont","Elles sont"];
 const I=(g,pl)=>(pl?2:0)+(g==="f"?1:0);
