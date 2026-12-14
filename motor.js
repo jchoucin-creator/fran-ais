@@ -198,6 +198,46 @@ function wireWrite(check,next,hint){
     const v=inp.value.trim().replace(/’/g,"'");if(!v){inp.focus();return}done=true;check(v);go.textContent="Següent →";keep()};
   if(h)h.onclick=()=>{hint();keep()};
   if(kbWanted){kbWanted=false;inp.focus()}}
+/* ---------- gender and number of the words (selector of the writing activity) ---------- */
+const PL_IRR={"grand-père":"grands-pères","grand-mère":"grands-mères","petit-fils":"petits-fils","petite-fille":"petites-filles",
+  "beau-père":"beaux-pères","belle-mère":"belles-mères","beau-frère":"beaux-frères","belle-sœur":"belles-sœurs","demi-frère":"demi-frères","demi-sœur":"demi-sœurs",
+  "aide-soignant":"aides-soignants","aide-soignante":"aides-soignantes","micro-ondes":"micro-ondes","lave-vaisselle":"lave-vaisselle","sèche-cheveux":"sèche-cheveux",
+  "taille-crayon":"taille-crayons","tire-bouchon":"tire-bouchons","ouvre-boîte":"ouvre-boîtes","grille-pain":"grille-pains","œil":"yeux"};
+const PL_S=["bal","carnaval","chacal","festival","récital","régal","bleu","pneu","émeu","landau"];
+const PL_X=["bijou","caillou","chou","genou","hibou","joujou","pou"];
+const PL_AUX=["travail","vitrail","corail","émail","bail","vantail"];
+function plW(w){const l=w.toLowerCase();if(PL_IRR[l])return PL_IRR[l];if(/^[A-Z0-9]{2,}$/.test(w)||/[sxz]$/.test(l))return w;
+  if(PL_S.includes(l))return w+"s";if(PL_X.includes(l))return w+"x";if(PL_AUX.includes(l))return w.slice(0,-3)+"aux";
+  if(/(eau|au|eu)$/.test(l))return w+"x";if(/al$/.test(l))return w.slice(0,-2)+"aux";return w+"s"}
+/* "le tableau interactif" → "les tableaux interactifs" · "un sac à dos" → "des sacs à dos" */
+function plurFr(fr){let art="",rest=fr;const a=fr.match(/^(le |la |l'|un |une )(.*)$/i);
+  if(a){art=/^(un|une) $/i.test(a[1])?"des ":"les ";rest=a[2]}
+  const w=rest.split(" ");let stop=false;
+  return art+w.map(x=>{if(stop)return x;if(/^(de|d'.*|du|des|à|au|aux|pour|en)$/.test(x)){stop=true;return x}return plW(x)}).join(" ")}
+function formesDe(it){
+  if(it.m)return {m:it.m,f:it.f,own:null};
+  const o=genOf(it.fr);
+  if(o&&(it.g==="m"||it.g==="f"))return it.g==="m"?{m:it.fr,f:o.w,own:"m"}:{m:o.w,f:it.fr,own:"f"};
+  if(it.g==="e")return {m:it.fr,f:it.fr,own:"e"};
+  return {m:it.g==="m"?it.fr:null,f:it.g==="f"?it.fr:null,own:it.g||null}}
+const potPlural=it=>!!(it.g||it.m)&&it.g!=="p"&&T.tipus!=="pays"&&!/^(les|des) /.test(it.fr);
+function totesFormes(it,fm){const out=[],add=(lab,w)=>{if(w&&!out.some(x=>x.lab===lab))out.push({lab,w})};
+  const fe=fm.m&&fm.f&&fm.m!==fm.f;
+  if(fe){add("Masculí",fm.m);add("Femení",fm.f)}else add("Singular",it.g==="p"?null:(fm.m||fm.f||it.fr.split(" / ")[0]));
+  if(potPlural(it)){if(fe){add("Masculí plural",plurFr(fm.m));add("Femení plural",plurFr(fm.f))}else add("Plural",plurFr(fm.m||fm.f||it.fr.split(" / ")[0]))}
+  return out}
+/* selector: g = "" com surt · m · f · r a l'atzar; n = "" · s · p · r */
+let FORMA={g:"",n:""};try{FORMA=Object.assign(FORMA,JSON.parse(localStorage.getItem("cahier-forma")||"{}"))}catch(e){}
+function formaOpts(){const tg=!!T.gen,tn=(T.items||[]).some(potPlural);return {g:tg?FORMA.g:"",n:tn?FORMA.n:"",tg,tn}}
+function formaPot(it,F){const fm=formesDe(it);
+  if((F.g==="m"||F.g==="f")&&!(fm.m&&fm.f))return false;
+  if(F.n==="p"&&!potPlural(it))return false;
+  if(F.n==="s"&&it.g==="p")return false;return true}
+function formaHTML(F){if(!F.tg&&!F.tn)return "";
+  const row=(k,lab,opts)=>`<div class="forma" role="group" aria-label="${lab}"><span>${lab}</span>${opts.map(([v,t])=>`<button type="button" data-fk="${k}" data-fv="${v}" aria-pressed="${FORMA[k]===v}">${t}</button>`).join("")}</div>`;
+  return `<div class="formes">${F.tg?row("g","Gènere",[["","Com surt"],["m","Masc."],["f","Fem."],["r","Atzar"]]):""}${F.tn?row("n","Nombre",[["","Com surt"],["s","Sing."],["p","Plural"],["r","Atzar"]]):""}</div>`}
+function wireForma(){stage().querySelectorAll("[data-fk]").forEach(b=>{b.addEventListener("mousedown",e=>e.preventDefault());
+  b.onclick=()=>{FORMA[b.dataset.fk]=b.dataset.fv;try{localStorage.setItem("cahier-forma",JSON.stringify(FORMA))}catch(e){}RUN.escriu()}})}
 /* other gender: "Femení: vendeuse" */
 const altraHTML=x=>x?`<br><span class="altra">${esc(x.lab)}: <b>${esc(x.w)}</b></span>`:"";
 function genOf(w){return T&&T.gen?T.gen[w]||T.gen[w.toLowerCase()]:null}
@@ -297,18 +337,33 @@ const RUN={
     $("#slow").onclick=()=>say(spoken(it.fr),.55);
     answerOpts(ok=>{setFeedback((ok?"✔ Très bien ! ":"✘ Era: ")+`${it.fr} — ${it.ca}`,ok?"ok":"ko");say(spoken(it.fr))});wireNext(RUN.escolta)},
   escriu(){
-    const it=pickItem();let target=it.fr.split(" / "),prompt=caLabel(it),gen="",altra=null;
-    if(it.m){const fem=rnd(2)===1;target=[fem?it.f:it.m];gen=fem?"femení":"masculí";
-      prompt=esc(fem?it.cf:it.cm)+" "+gTag(fem?"f":"m");altra=fem?{lab:"Masculí",w:it.m}:{lab:"Femení",w:it.f}}
-    else if(it.g==="e"&&T.gen){gen="masculí i femení";altra={lab:"Igual en masculí i femení",w:it.fr}}
-    else if(genOf(it.fr)){altra=genOf(it.fr);gen=it.g==="f"?"femení":it.g==="m"?"masculí":""}
-    stage().innerHTML=scoreBar()+`<p class="label">Escriu-ho en francès${gen?` · <b>${gen}</b>`:""}</p>
+    const F=formaOpts(),pool=items().filter(x=>formaPot(x,F));
+    const it=pool.length?(T.genItem&&!F.g&&!F.n&&rnd(2)?T.genItem():any(pool)):pickItem();
+    const fm=formesDe(it);
+    /* gènere: el demanat, a l'atzar, o el de la paraula */
+    let g=F.g==="r"?(fm.m&&fm.f&&fm.m!==fm.f?(rnd(2)?"f":"m"):fm.own):F.g||(it.m?(rnd(2)?"f":"m"):fm.own);
+    if((g==="m"&&!fm.m)||(g==="f"&&!fm.f))g=fm.own;
+    const n=F.n==="r"?(potPlural(it)?(rnd(2)?"p":"s"):"s"):F.n==="p"&&potPlural(it)?"p":it.g==="p"?"p":"s";
+    const sing=g==="m"?fm.m:g==="f"?fm.f:it.fr;
+    let target=(n==="p"&&it.g!=="p"?[plurFr(sing)]:sing.split(" / "));
+    const genLab=(g==="m"||g==="f")&&fm.m&&fm.f&&fm.m!==fm.f?(g==="m"?"masculí":"femení"):"";
+    const lab=[genLab,(F.n||n==="p")&&it.g!=="p"?(n==="p"?"plural":"singular"):""].filter(Boolean).join(" ");
+    /* què es mostra: la paraula en català i, si cal, la forma que es demana */
+    let prompt=caLabel(it),canvi=false;
+    if(it.m&&genLab){prompt=esc(g==="f"?it.cf:it.cm)+" "+gTag(g);canvi=n==="p"}
+    else canvi=(genLab&&g!==fm.own)||(n==="p"&&it.g!=="p");
+    if(canvi)prompt+=`<span class="demana">→ en <b>${esc(lab)}</b></span>`;
+    const tot=totesFormes(it,fm);
+    stage().innerHTML=scoreBar()+formaHTML(F)+`<p class="label">Escriu-ho en francès${lab?` · <b>${esc(lab)}</b>`:""}</p>
       <p class="prompt small">${T.tipus==="nombres"?`<span style="font-family:var(--f-display);font-size:3.2rem">${esc(it.ca)}</span>`:prompt}</p>`+writeHTML("La teva resposta","Pista");
+    if(!pool.length&&(F.g||F.n))setFeedback("Aquest tema no té paraules en aquesta forma. Tria una altra opció.","");
+    wireForma();
     wireWrite(v=>{
-      let r;if(altra&&it.m&&norm(v)===norm(altra.w)&&norm(v)!==norm(target[0]))
-        r={ok:false,cls:"ko",html:`✘ Has escrit el ${gen==="femení"?"masculí":"femení"}. Et demanàvem el ${gen}: <b>${esc(target[0])}</b>`};
-      else r=corregeix([...target,...(it.alt||[])],v);
-      mark(r.ok);say(spoken(target[0]));setFeedbackHTML(r.html+altraHTML(altra),r.cls)},
+      const altra=tot.find(x=>x.w!==target[0]&&norm(x.w)===norm(v));let r;
+      if(altra)r={ok:false,cls:"ko",html:`✘ Has escrit el ${esc(altra.lab.toLowerCase())}. Et demanàvem el ${esc(lab||"que surt")}: <b>${esc(target[0])}</b>`};
+      else r=corregeix([...target,...(n==="s"&&!genLab?(it.alt||[]):[])],v);
+      mark(r.ok);say(spoken(target[0]));
+      setFeedbackHTML(r.html+(tot.length>1?`<br><span class="altra">${tot.map(x=>`${esc(x.lab)}: <b>${esc(x.w)}</b>`).join(" · ")}</span>`:""),r.cls)},
       RUN.escriu,()=>setFeedback("Comença per: «"+target[0].slice(0,Math.ceil(target[0].length/3))+"…»",""))},
   parelles(){
     let titol="Uneix cada parella",pairs;

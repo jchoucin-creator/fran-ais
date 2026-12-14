@@ -171,3 +171,11 @@ html.kb .cahint{font-size:.9rem;margin:0 0 4px}
 html.kb .label{margin-bottom:2px}
 html.kb .feedback{margin-top:6px;font-size:.95rem}
 html.kb .why{font-size:.85rem;margin-top:2px}
+
+/* gender / number selector of the writing activity */
+.formes{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
+.forma{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.forma span{font-size:.66rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);min-width:4.4em}
+.forma button{font:inherit;font-size:.76rem;padding:.2rem .48rem;border-radius:999px;border:1.5px solid var(--line-strong);background:var(--paper);color:var(--ink);cursor:pointer}
+.forma button[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:var(--paper);font-weight:700}
+.demana{display:block;margin-top:6px;font-size:1rem;font-weight:400;color:var(--violet)}
