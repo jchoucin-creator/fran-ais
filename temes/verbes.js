@@ -1,7 +1,7 @@
 /* Verbs en present
    Per corregir o ampliar aquest tema, edita només aquest fitxer.
    Els camps estan explicats a index.html. */
-CAHIER.tema({id:"verbes",bloc:"gramatica",titol:"Verbs en present",mostra:"je suis",desc:"être, avoir, aller, faire, habiter, parler…",afegit:"2026-10-29",tipus:"verbes",
+CAHIER.tema({id:"verbes",bloc:"verbs",titol:"Verbs en present",mostra:"je suis",desc:"être, avoir, aller, faire, habiter, parler…",afegit:"2026-10-29",tipus:"verbes",
  consell:"En els verbs en -er, les terminacions -e, -es i -ent no es pronuncien: je parle, tu parles, ils parlent sonen igual.",
  regla:`<h3>Els pronoms</h3>
 <table><tr><td>«je» (j' davant de vocal)</td><td>jo</td><td>«nous»</td><td>nosaltres</td></tr>
